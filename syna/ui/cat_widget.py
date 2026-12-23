@@ -133,7 +133,8 @@ class CatWidget(QWidget):
         self.fallback_renderer = CatRenderer()
         self.bubble = StatusBubble()
 
-        self._base_size = 188
+        self._base_size = 216
+        self._cached_dpr = 0.0
         self._apply_window_flags()
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setMouseTracking(True)
@@ -191,6 +192,10 @@ class CatWidget(QWidget):
         clamped = max(0.65, min(1.6, float(scale)))
         px = int(round(self._base_size * clamped))
         self.setFixedSize(px, px)
+        if self.assets.has_assets:
+            dpr = max(1.0, float(self.devicePixelRatioF()))
+            self._cached_dpr = dpr
+            self.assets.precache_all(px, dpr)
         self.update()
 
     def _available_screen(self) -> QRect:
@@ -333,47 +338,55 @@ class CatWidget(QWidget):
         self.update()
 
     # ------------------------------------------------------------------
-    # Painting (transparent reference PNG frames with cross-fade & subtle life motion!)
+    # Painting (fixed-size DPR-cached PNG sprites with eased cross-fade)
     # ------------------------------------------------------------------
-    def _draw_sprite(self, painter: QPainter, pm, opacity: float) -> None:
+    def _draw_sprite(self, painter: QPainter, state: str, pm, opacity: float) -> None:
         if pm is None or opacity <= 0.01:
             return
         painter.save()
         painter.setOpacity(opacity)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
 
-        state = self.animator.state
-        w, h = float(self.width()), float(self.height())
-        # Subtle non-distorting life motion (breathing/gentle bounce)
+        w = float(self.width())
+        # Gentle, non-distorting life motion anchored cleanly to the floor baseline
         dy = 0.0
         if state == "idle":
-            dy = math.sin(self._t * 2.1) * 1.8
+            dy = math.sin(self._t * 2.0) * 1.2
         elif state == "happy":
-            dy = -abs(math.sin(self._t * 5.2)) * 6.5
+            dy = -abs(math.sin(self._t * 5.0)) * 4.5
         elif state == "talking":
-            dy = math.sin(self._t * 8.0) * 1.5
+            dy = math.sin(self._t * 7.5) * 1.0
         elif state == "walking":
-            dy = -abs(math.sin(self._t * 7.5)) * 3.0
+            dy = -abs(math.sin(self._t * 7.5)) * 2.2
         elif state == "sleeping":
-            dy = math.sin(self._t * 1.3) * 1.0
+            dy = math.sin(self._t * 1.2) * 0.7
 
-        # Our extracted walking frames naturally face LEFT; mirror when walking RIGHT
+        # Mirror walking frames around the normalised body_center_x so position never jumps
         if self._facing > 0 and state == "walking":
-            painter.translate(w, dy)
+            pivot_x = (self.assets.body_center_x / max(1, self.assets.frame_size)) * w
+            painter.translate(pivot_x * 2.0, dy)
             painter.scale(-1, 1)
-            painter.drawPixmap(self.rect(), pm)
+            painter.drawPixmap(0, 0, pm)
         else:
-            painter.translate(0, dy)
-            painter.drawPixmap(self.rect(), pm)
+            painter.translate(0.0, dy)
+            painter.drawPixmap(0, 0, pm)
         painter.restore()
 
     def paintEvent(self, _event) -> None:
         painter = QPainter(self)
         if self.assets.has_assets:
-            prev_pm, curr_pm, alpha = self.animator.render_pair()
-            if prev_pm is not None and alpha < 1.0:
-                self._draw_sprite(painter, prev_pm, 1.0 - alpha)
-            self._draw_sprite(painter, curr_pm, alpha)
+            dpr = max(1.0, float(self.devicePixelRatioF()))
+            if abs(dpr - self._cached_dpr) > 0.01:
+                self._cached_dpr = dpr
+                self.assets.precache_all(self.width(), dpr)
+
+            prev_state, prev_idx, curr_state, curr_idx, alpha = self.animator.render_indices()
+            if prev_state is not None and alpha < 1.0:
+                prev_pm = self.assets.get_cached_pixmap(prev_state, prev_idx, self.width(), dpr)
+                self._draw_sprite(painter, prev_state, prev_pm, 1.0 - alpha)
+            curr_pm = self.assets.get_cached_pixmap(curr_state, curr_idx, self.width(), dpr)
+            self._draw_sprite(painter, curr_state, curr_pm, alpha)
         else:
             scale = self.width() / CatRenderer.LOGICAL_SIZE
             painter.scale(scale, scale)

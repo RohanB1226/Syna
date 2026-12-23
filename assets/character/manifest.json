@@ -1,8 +1,11 @@
 {
   "character": "SYNA",
   "source": "user_reference_sheet",
-  "frame_size": 384,
-  "format": "PNG RGBA (transparent)",
+  "frame_size": 256,
+  "baseline_y": 232,
+  "body_center_x": 132,
+  "master_pose": "hero_idle",
+  "format": "PNG RGBA (transparent, normalised)",
   "states": {
     "idle": {
       "fps": 1.1,
@@ -60,7 +63,7 @@
       ]
     },
     "happy": {
-      "fps": 1.6,
+      "fps": 1.8,
       "loop": true,
       "next": "idle",
       "frames": [
@@ -88,7 +91,7 @@
       ]
     },
     "walking": {
-      "fps": 3.8,
+      "fps": 4.2,
       "loop": true,
       "next": "idle",
       "frames": [

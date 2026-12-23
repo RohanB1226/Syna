@@ -1,4 +1,4 @@
-"""Smooth state-machine animator coordinating SYNA's PNG sprites & transitions."""
+"""Smooth state-machine animator with eased flicker-free cross-fades."""
 
 from __future__ import annotations
 
@@ -10,11 +10,16 @@ from PySide6.QtGui import QPixmap
 from syna.character.assets import AnimationClip, CharacterAssetManager
 
 
+def _smoothstep(t: float) -> float:
+    x = max(0.0, min(1.0, t))
+    return x * x * (3.0 - 2.0 * x)
+
+
 class CharacterAnimator:
     """Manages state playback, one-shot transitions (e.g. waking_up -> idle),
-    and smooth cross-fades between character animation clips."""
+    and eased cross-fades between normalised character animation clips."""
 
-    CROSSFADE_DURATION = 0.22  # seconds
+    CROSSFADE_DURATION = 0.24  # seconds
 
     def __init__(self, assets: CharacterAssetManager) -> None:
         self.assets = assets
@@ -26,8 +31,9 @@ class CharacterAnimator:
         self._revert_at: Optional[float] = None
         self._revert_state = "idle"
 
-        # Cross-fade state
-        self._prev_pixmap: Optional[QPixmap] = None
+        # Cross-fade tracking by (state, frame_idx) so DPR-aware cache is used directly
+        self._prev_state: Optional[str] = None
+        self._prev_idx: int = 0
         self._fade_elapsed = self.CROSSFADE_DURATION
 
     def _current_clip(self) -> Optional[AnimationClip]:
@@ -39,13 +45,26 @@ class CharacterAnimator:
             return None
         return clip.frames[self._frame_idx % len(clip.frames)]
 
+    def render_indices(self) -> Tuple[Optional[str], int, str, int, float]:
+        """Return (prev_state, prev_idx, curr_state, curr_idx, eased_alpha)."""
+        if self._prev_state is None or self._fade_elapsed >= self.CROSSFADE_DURATION:
+            return None, 0, self.state, self._frame_idx, 1.0
+        alpha = _smoothstep(self._fade_elapsed / self.CROSSFADE_DURATION)
+        return self._prev_state, self._prev_idx, self.state, self._frame_idx, alpha
+
     def render_pair(self) -> Tuple[Optional[QPixmap], Optional[QPixmap], float]:
-        """Return (previous_frame, current_frame, current_alpha) for smooth cross-fade."""
+        """Backwards-compatible (prev_pixmap, curr_pixmap, eased_alpha) accessor."""
         curr = self.current_pixmap()
-        if self._prev_pixmap is None or self._fade_elapsed >= self.CROSSFADE_DURATION:
+        if self._prev_state is None or self._fade_elapsed >= self.CROSSFADE_DURATION:
             return None, curr, 1.0
-        alpha = max(0.0, min(1.0, self._fade_elapsed / self.CROSSFADE_DURATION))
-        return self._prev_pixmap, curr, alpha
+        prev_clip = self.assets.get_clip(self._prev_state)
+        prev_pm = (
+            prev_clip.frames[self._prev_idx % len(prev_clip.frames)]
+            if prev_clip and prev_clip.frames
+            else None
+        )
+        alpha = _smoothstep(self._fade_elapsed / self.CROSSFADE_DURATION)
+        return prev_pm, curr, alpha
 
     def transition_to(
         self,
@@ -59,7 +78,6 @@ class CharacterAnimator:
         """Switch animation state smoothly, inserting waking_up when rousing from sleep."""
         target = "idle" if new_state == "sitting" else new_state
 
-        # Smooth sleeping -> waking_up -> target sequence
         if allow_wake and self.state == "sleeping" and target not in ("sleeping", "waking_up"):
             self._begin_state("waking_up", locked=locked, revert_after=None, revert_to=target)
             return True
@@ -84,7 +102,8 @@ class CharacterAnimator:
         revert_after: Optional[float],
         revert_to: str,
     ) -> None:
-        self._prev_pixmap = self.current_pixmap()
+        self._prev_state = self.state
+        self._prev_idx = self._frame_idx
         self._fade_elapsed = 0.0
         self.state = state
         self.locked = locked
@@ -117,7 +136,6 @@ class CharacterAnimator:
                 if clip.loop:
                     self._frame_idx = 0
                 else:
-                    # One-shot finished (e.g. waking_up -> queued state / idle)
                     next_target = self._revert_state if self._revert_state else clip.next_state
                     self._begin_state(
                         next_target,
