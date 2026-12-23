@@ -1,0 +1,30 @@
+# Python virtual environment & bytecode
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+
+# SYNA runtime / personal data (conversations, SQLite history, memory, logs, screenshots)
+data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Environment & temp files
+.env
+*.tmp
+*.log
+.DS_Store
+Thumbs.db
+
+# IDE settings
+.vscode/
+.idea/
+
+# Packaging artifacts
+build/
+dist/
+*.spec

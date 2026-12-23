@@ -1,0 +1,112 @@
+{
+  "character": "SYNA",
+  "source": "user_reference_sheet",
+  "frame_size": 384,
+  "format": "PNG RGBA (transparent)",
+  "states": {
+    "idle": {
+      "fps": 1.1,
+      "loop": true,
+      "next": "idle",
+      "frames": [
+        "frame_00.png",
+        "frame_01.png",
+        "frame_02.png",
+        "frame_03.png",
+        "frame_04.png",
+        "frame_05.png"
+      ]
+    },
+    "sleeping": {
+      "fps": 0.9,
+      "loop": true,
+      "next": "sleeping",
+      "frames": [
+        "frame_00.png",
+        "frame_01.png"
+      ]
+    },
+    "peeking": {
+      "fps": 1.0,
+      "loop": true,
+      "next": "peeking",
+      "frames": [
+        "frame_00.png"
+      ]
+    },
+    "looking_left": {
+      "fps": 1.0,
+      "loop": true,
+      "next": "idle",
+      "frames": [
+        "frame_00.png"
+      ]
+    },
+    "looking_right": {
+      "fps": 1.0,
+      "loop": true,
+      "next": "idle",
+      "frames": [
+        "frame_00.png"
+      ]
+    },
+    "curious": {
+      "fps": 1.2,
+      "loop": true,
+      "next": "idle",
+      "frames": [
+        "frame_00.png",
+        "frame_01.png"
+      ]
+    },
+    "happy": {
+      "fps": 1.6,
+      "loop": true,
+      "next": "idle",
+      "frames": [
+        "frame_00.png",
+        "frame_01.png"
+      ]
+    },
+    "talking": {
+      "fps": 2.4,
+      "loop": true,
+      "next": "idle",
+      "frames": [
+        "frame_00.png",
+        "frame_01.png",
+        "frame_02.png"
+      ]
+    },
+    "thinking": {
+      "fps": 1.0,
+      "loop": true,
+      "next": "idle",
+      "frames": [
+        "frame_00.png",
+        "frame_01.png"
+      ]
+    },
+    "walking": {
+      "fps": 3.8,
+      "loop": true,
+      "next": "idle",
+      "frames": [
+        "frame_00.png",
+        "frame_01.png",
+        "frame_02.png",
+        "frame_03.png"
+      ]
+    },
+    "waking_up": {
+      "fps": 1.4,
+      "loop": false,
+      "next": "idle",
+      "frames": [
+        "frame_00.png",
+        "frame_01.png",
+        "frame_02.png"
+      ]
+    }
+  }
+}
